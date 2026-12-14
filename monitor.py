@@ -6,6 +6,7 @@
 
 import json
 import os
+import shlex
 import subprocess
 import threading
 import time
@@ -13,7 +14,28 @@ from datetime import datetime
 import base64
 
 # Configuration constants
-MQTT_SUB_COMMAND = 'mosquitto_sub -h mqtt -p 1883 -C 1 '
+# The monitor talks to the broker at MQTT_HOST:MQTT_PORT (default host
+# name "mqtt", the name achatina's internal broker was reachable
+# under). service-mqtt requires username/password authentication by
+# default (allow_anonymous=false), so set MQTT_USERNAME and
+# MQTT_PASSWORD in the environment to match the broker when using it.
+# When MQTT_USERNAME is unset no credentials are sent, which preserves
+# the previous behaviour against an anonymous broker.
+MQTT_HOST = os.environ.get('MQTT_HOST', 'mqtt')
+MQTT_PORT = os.environ.get('MQTT_PORT', '1883')
+MQTT_USERNAME = os.environ.get('MQTT_USERNAME', '')
+MQTT_PASSWORD = os.environ.get('MQTT_PASSWORD', '')
+
+def _mqtt_sub_command():
+  command = 'mosquitto_sub -h {} -p {} -C 1 '.format(
+      shlex.quote(MQTT_HOST), shlex.quote(str(MQTT_PORT)))
+  if MQTT_USERNAME:
+    command += '-u {} '.format(shlex.quote(MQTT_USERNAME))
+    if MQTT_PASSWORD:
+      command += '-P {} '.format(shlex.quote(MQTT_PASSWORD))
+  return command
+
+MQTT_SUB_COMMAND = _mqtt_sub_command()
 MQTT_DETECT_TOPIC = '/detect'
 FLASK_BIND_ADDRESS = '0.0.0.0'
 FLASK_PORT = 5200
